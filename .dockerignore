@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+.git
+.env
+.env.*
+!.env.example
+.wrangler
+.dev.vars
+*.log
+*.pem
+*.key
+.DS_Store

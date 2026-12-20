@@ -1,0 +1,518 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Global Default-Deny Safety Net
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Zero Trust Helper Functions
+    // ===============================================================
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isVerifiedUser() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          request.auth.token.email == "oomcmoo@gmail.com"
+        );
+    }
+    function isNotSuspended() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+             !('suspended' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.suspended != true;
+    }
+    function isSafeHttpsUrl(val) {
+      return val is string && val.size() <= 2000 && val.matches('^https://.*');
+    }
+    function isSafeMediaUrl(val) {
+      return val is string && val.size() <= 450000 && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+    function isSafeHttpsOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.*'));
+    }
+
+    // ===============================================================
+    // Entity Validation Blueprints (called on BOTH create & update)
+    // ===============================================================
+    function isValidUser(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role']) &&
+             data.keys().hasOnly([
+               'uid', 'displayName', 'email', 'photoURL', 'role',
+               'bio', 'age', 'gender', 'interests', 'location',
+               'walletAddress', 'walletProvider', 'walletNetwork',
+               'megaFolderUrl', 'suspended', 'suspendedReason', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid == expectedUid &&
+             data.role in ['user', 'admin'] &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+             (!('photoURL' in data) || isSafeMediaUrl(data.photoURL)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+             (!('age' in data) || (data.age is number && data.age >= 13 && data.age <= 130)) &&
+             (!('gender' in data) || data.gender in ['male', 'female', 'other']) &&
+             (!('interests' in data) || (
+               data.interests is list &&
+               data.interests.size() <= 30 &&
+               (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 60))
+             )) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('walletAddress' in data) || (data.walletAddress is string && data.walletAddress.size() <= 128)) &&
+             (!('walletProvider' in data) || (data.walletProvider is string && data.walletProvider.size() <= 40)) &&
+             (!('walletNetwork' in data) || data.walletNetwork in ['evm', 'solana', 'stellar']) &&
+             (!('megaFolderUrl' in data) || isSafeHttpsOrEmpty(data.megaFolderUrl, 500)) &&
+             (!('suspended' in data) || data.suspended is bool) &&
+             (!('suspendedReason' in data) || (data.suspendedReason is string && data.suspendedReason.size() <= 300));
+    }
+
+    function isValidPublicProfile(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'isPublic']) &&
+             data.keys().hasOnly([
+               'uid', 'displayName', 'photoURL', 'bio', 'location',
+               'interests', 'walletAddress', 'walletProvider',
+               'walletNetwork', 'megaFolderUrl', 'isPublic', 'updatedAt'
+             ]) &&
+             data.uid == expectedUid &&
+             data.isPublic == true &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             (!('photoURL' in data) || isSafeMediaUrl(data.photoURL)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             (!('interests' in data) || (
+               data.interests is list &&
+               data.interests.size() <= 30 &&
+               (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 60))
+             )) &&
+             (!('walletAddress' in data) || (data.walletAddress is string && data.walletAddress.size() <= 128)) &&
+             (!('walletProvider' in data) || (data.walletProvider is string && data.walletProvider.size() <= 40)) &&
+             (!('walletNetwork' in data) || data.walletNetwork in ['evm', 'solana', 'stellar']) &&
+             (!('megaFolderUrl' in data) || isSafeHttpsOrEmpty(data.megaFolderUrl, 500));
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll([
+               'authorId', 'authorName', 'type', 'visibility',
+               'contentHash', 'ownershipStatus', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'authorId', 'authorName', 'authorPhotoURL', 'type', 'visibility',
+               'title', 'body', 'mediaUrl', 'theme', 'contentHash',
+               'ownershipStatus', 'ownershipStatement', 'walletAddress',
+               'walletProvider', 'walletNetwork', 'signature', 'createdAt', 'updatedAt'
+             ]) &&
+             data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
+             data.authorId == request.auth.uid &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 100 &&
+             (!('authorPhotoURL' in data) || isSafeHttpsUrl(data.authorPhotoURL)) &&
+             data.type in ['picture', 'story', 'text_story', 'video'] &&
+             data.visibility == 'public' &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 140)) &&
+             (!('body' in data) || (data.body is string && data.body.size() <= 4000)) &&
+             (!('mediaUrl' in data) || isSafeMediaUrl(data.mediaUrl)) &&
+             (!('theme' in data) || (data.theme is string && data.theme.size() <= 40)) &&
+             data.contentHash is string && data.contentHash.size() >= 10 && data.contentHash.size() <= 128 &&
+             data.ownershipStatus in ['hashed_only', 'wallet_signed'] &&
+             (!('ownershipStatement' in data) || (data.ownershipStatement is string && data.ownershipStatement.size() <= 2000)) &&
+             (!('walletAddress' in data) || (data.walletAddress is string && data.walletAddress.size() <= 128)) &&
+             (!('walletProvider' in data) || (data.walletProvider is string && data.walletProvider.size() <= 40)) &&
+             (!('walletNetwork' in data) || data.walletNetwork in ['evm', 'solana', 'stellar']) &&
+             (!('signature' in data) || (data.signature is string && data.signature.size() <= 1024));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['sellerId', 'name', 'price', 'images', 'createdAt']) &&
+             data.keys().hasOnly([
+               'sellerId', 'name', 'description', 'price',
+               'images', 'category', 'termsAcceptedAt', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.sellerId) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+             data.price is number && data.price >= 0 && data.price <= 10000000 &&
+             data.images is list &&
+             data.images.size() == 1 &&
+             isSafeMediaUrl(data.images[0]) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 80));
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+               'reporterId', 'productId', 'productName', 'sellerId',
+               'reason', 'status', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'reporterId', 'productId', 'productName', 'sellerId',
+               'reason', 'details', 'status', 'resolutionNote',
+               'reviewedBy', 'reviewedAt', 'createdAt'
+             ]) &&
+             isValidId(data.reporterId) &&
+             isValidId(data.productId) &&
+             isValidId(data.sellerId) &&
+             data.productName is string && data.productName.size() > 0 && data.productName.size() <= 200 &&
+             data.reason in ['illegal_item', 'counterfeit_stolen', 'scam_fraud', 'exploitative_content', 'ip_dmca', 'other'] &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000)) &&
+             data.status in ['open', 'resolved_removed', 'dismissed'] &&
+             (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 500)) &&
+             (!('reviewedBy' in data) || isValidId(data.reviewedBy));
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['participants', 'type']) &&
+             data.keys().hasOnly([
+               'participants', 'type', 'accessMode', 'lastMessage',
+               'updatedAt', 'productId', 'name', 'description',
+               'isGroup', 'createdBy', 'lastInviteId'
+             ]) &&
+             data.participants is list &&
+             data.participants.size() >= 1 &&
+             data.participants.size() <= 100 &&
+             data.participants[0] is string &&
+             request.auth.uid in data.participants &&
+             data.type in ['ecommerce', 'group'] &&
+             (!('accessMode' in data) || data.accessMode in ['open', 'invite']) &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 5000)) &&
+             (!('productId' in data) || (data.productId is string && data.productId.size() <= 128)) &&
+             (!('lastInviteId' in data) || (data.lastInviteId is string && data.lastInviteId.size() <= 128)) &&
+             (!('isGroup' in data) || data.isGroup is bool) &&
+             (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128));
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['senderId', 'senderName', 'isAi', 'text', 'imageUrl', 'createdAt']) &&
+             data.senderId == request.auth.uid &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 5000 &&
+             data.createdAt == request.time &&
+             (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 100)) &&
+             (!('isAi' in data) || data.isAi is bool) &&
+              (!('imageUrl' in data) || isSafeHttpsUrl(data.imageUrl));
+    }
+
+    function isValidGroupInviteSchema(data) {
+      return data.keys().hasAll(['convId', 'groupName', 'createdBy', 'mode', 'active', 'usedCount']) &&
+             data.keys().hasOnly([
+               'convId', 'groupName', 'createdBy', 'mode',
+               'active', 'usedCount', 'usedBy', 'usedAt', 'createdAt'
+             ]) &&
+             isValidId(data.convId) &&
+             data.groupName is string && data.groupName.size() > 0 && data.groupName.size() <= 100 &&
+             data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+             data.mode in ['one-time', 'permanent'] &&
+             data.active is bool &&
+             data.usedCount is number && data.usedCount >= 0 &&
+             (data.mode != 'one-time' || data.usedCount <= 1) &&
+             (!('usedBy' in data) || (data.usedBy is string && data.usedBy.size() <= 128));
+    }
+
+    function isValidInviteClaim(convId, inviteId) {
+      let invPath = /databases/$(database)/documents/groupInvites/$(inviteId);
+      return exists(invPath) &&
+             get(invPath).data.convId == convId &&
+             get(invPath).data.active == true &&
+             (
+               get(invPath).data.mode == 'permanent' ||
+               (
+                 get(invPath).data.mode == 'one-time' &&
+                 getAfter(invPath).data.active == false &&
+                 getAfter(invPath).data.usedBy == request.auth.uid &&
+                 getAfter(invPath).data.usedCount == 1
+               )
+             );
+    }
+
+    function isAtomicInviteJoin(convId, inviteId) {
+      let convPath = /databases/$(database)/documents/conversations/$(convId);
+      return exists(convPath) &&
+             get(convPath).data.type == 'group' &&
+             get(convPath).data.accessMode == 'invite' &&
+             !(request.auth.uid in get(convPath).data.participants) &&
+             getAfter(convPath).data.type == 'group' &&
+             getAfter(convPath).data.accessMode == 'invite' &&
+             request.auth.uid in getAfter(convPath).data.participants &&
+             getAfter(convPath).data.lastInviteId == inviteId;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private PII collection: strictly owner or verified admin only
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'user' &&
+        (!('suspended' in incoming()) || incoming().suspended == false) &&
+        !('suspendedReason' in incoming());
+      allow update: if isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) && (
+          (
+            isVerifiedUser() &&
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'bio', 'age', 'gender',
+              'interests', 'location', 'walletAddress', 'walletProvider',
+              'walletNetwork', 'megaFolderUrl', 'updatedAt'
+            ]) &&
+            (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || incoming().updatedAt == request.time)
+          ) ||
+          isAdmin()
+        );
+    }
+
+    // Public non-PII directory cards (NO email, role, age, or gender)
+    match /publicProfiles/{userId} {
+      allow get: if isAuthenticated() && isValidId(userId) && (
+        isOwner(userId) || (resource != null && existing().isPublic == true)
+      );
+      allow list: if isAuthenticated() && existing().isPublic == true;
+      allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) &&
+        isValidPublicProfile(incoming(), userId);
+      allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) &&
+        isValidPublicProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'bio', 'location', 'interests',
+          'walletAddress', 'walletProvider', 'walletNetwork',
+          'megaFolderUrl', 'isPublic', 'updatedAt'
+        ]) &&
+        (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || incoming().updatedAt == request.time);
+    }
+
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser() && isValidId(postId) &&
+        isValidPost(incoming()) &&
+        incoming().createdAt == request.time &&
+        isNotSuspended();
+      allow update: if isVerifiedUser() && isValidId(postId) &&
+        isValidPost(incoming()) &&
+        existing().authorId == request.auth.uid &&
+        incoming().authorId == existing().authorId &&
+        incoming().type == existing().type &&
+        incoming().visibility == existing().visibility &&
+        incoming().contentHash == existing().contentHash &&
+        incoming().createdAt == existing().createdAt &&
+        (!('mediaUrl' in existing()) ? !('mediaUrl' in incoming()) : incoming().mediaUrl == existing().mediaUrl) &&
+        isNotSuspended() && (
+          // Action 1: Author attaches or updates a wallet-signed ownership proof
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownershipStatus', 'ownershipStatement', 'walletAddress',
+              'walletProvider', 'walletNetwork', 'signature', 'updatedAt'
+            ]) &&
+            incoming().updatedAt == request.time
+          ) ||
+          // Action 2: Author updates caption/title/theme
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'theme', 'updatedAt']) &&
+            incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if isValidId(postId) && (
+        (isVerifiedUser() && existing().authorId == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isVerifiedUser() && isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().sellerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (!('termsAcceptedAt' in incoming()) || incoming().termsAcceptedAt == request.time) &&
+        isNotSuspended();
+      allow update: if isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'price', 'images', 'category', 'updatedAt'
+        ]) &&
+        incoming().updatedAt == request.time && (
+          (isVerifiedUser() && existing().sellerId == request.auth.uid && isNotSuspended()) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(productId) && (
+        (isVerifiedUser() && existing().sellerId == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    match /conversations/{convId} {
+      allow get: if isAuthenticated() && isValidId(convId) && (
+        request.auth.uid in existing().participants ||
+        ('accessMode' in existing() && existing().accessMode == 'open')
+      );
+      allow list: if isAuthenticated() && (
+        request.auth.uid in existing().participants ||
+        ('accessMode' in existing() && existing().accessMode == 'open')
+      );
+      allow create: if isVerifiedUser() && isValidId(convId) &&
+        isValidConversation(incoming()) &&
+        (!('createdBy' in incoming()) || incoming().createdBy == request.auth.uid) &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
+        isNotSuspended();
+
+      allow update: if isVerifiedUser() && isValidId(convId) &&
+        isValidConversation(incoming()) &&
+        (!('createdBy' in existing()) || incoming().createdBy == existing().createdBy) &&
+        isNotSuspended() && (
+          // Action 1: Existing participant updates lastMessage/updatedAt
+          (
+            request.auth.uid in existing().participants &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']) &&
+            incoming().updatedAt == request.time
+          ) ||
+          // Action 2: Group creator updates room settings
+          (
+            'createdBy' in existing() &&
+            existing().createdBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'accessMode', 'updatedAt']) &&
+            (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || incoming().updatedAt == request.time)
+          ) ||
+          // Action 3: Free entrance join for open groups only
+          (
+            existing().type == 'group' &&
+            'accessMode' in existing() &&
+            existing().accessMode == 'open' &&
+            !(request.auth.uid in existing().participants) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participants']) &&
+            incoming().participants.hasAll(existing().participants) &&
+            incoming().participants.size() == existing().participants.size() + 1 &&
+            request.auth.uid in incoming().participants
+          ) ||
+          // Action 4: Join via active permanent or atomic one-time invite (groups only)
+          (
+            existing().type == 'group' &&
+            'accessMode' in existing() &&
+            existing().accessMode == 'invite' &&
+            !(request.auth.uid in existing().participants) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participants', 'lastInviteId']) &&
+            incoming().lastInviteId is string &&
+            isValidId(incoming().lastInviteId) &&
+            incoming().participants.hasAll(existing().participants) &&
+            incoming().participants.size() == existing().participants.size() + 1 &&
+            request.auth.uid in incoming().participants &&
+            isValidInviteClaim(convId, incoming().lastInviteId)
+          )
+        );
+
+      match /messages/{msgId} {
+        allow get: if isAuthenticated() && isValidId(convId) && isValidId(msgId) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+        allow list: if isAuthenticated() && isValidId(convId) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants;
+        allow create: if isVerifiedUser() && isValidId(convId) && isValidId(msgId) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participants &&
+          isValidMessage(incoming()) &&
+          isNotSuspended();
+      }
+    }
+
+    match /groupInvites/{inviteId} {
+      allow get: if isAuthenticated() && isValidId(inviteId);
+      allow list: if isAuthenticated() && existing().createdBy == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(inviteId) &&
+        isValidGroupInviteSchema(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().active == true &&
+        incoming().usedCount == 0 &&
+        incoming().createdAt == request.time &&
+        isNotSuspended() &&
+        existsAfter(/databases/$(database)/documents/conversations/$(incoming().convId)) &&
+        getAfter(/databases/$(database)/documents/conversations/$(incoming().convId)).data.createdBy == request.auth.uid;
+
+      allow update: if isVerifiedUser() && isValidId(inviteId) &&
+        isValidGroupInviteSchema(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().convId == existing().convId &&
+        incoming().mode == existing().mode && (
+          // Action 1: Creator revokes an invite link
+          (
+            existing().createdBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active']) &&
+            incoming().active == false
+          ) ||
+          // Action 2: Invitee atomically claims a one-time invite link while joining the group
+          (
+            existing().active == true &&
+            existing().mode == 'one-time' &&
+            existing().usedCount == 0 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'usedCount', 'usedBy', 'usedAt']) &&
+            incoming().active == false &&
+            incoming().usedCount == 1 &&
+            incoming().usedBy == request.auth.uid &&
+            incoming().usedAt == request.time &&
+            isNotSuspended() &&
+            isAtomicInviteJoin(existing().convId, inviteId)
+          )
+        );
+    }
+
+    // Marketplace moderation reports (admin triage queue)
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().reporterId == request.auth.uid)
+      );
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        !('reviewedBy' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('resolutionNote' in incoming()) &&
+        isNotSuspended();
+      allow update: if isAdmin() && isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().productId == existing().productId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().reason == existing().reason &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'resolutionNote', 'reviewedBy', 'reviewedAt'
+        ]) &&
+        incoming().reviewedBy == request.auth.uid &&
+        incoming().reviewedAt == request.time;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+  }
+}

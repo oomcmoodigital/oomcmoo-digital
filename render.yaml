@@ -1,0 +1,22 @@
+# Render Blueprint for oOMCMOo Digital
+# Connect your GitHub repository in Render (New -> Blueprint) to deploy for free.
+services:
+  - type: web
+    name: oomcmoo-digital
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: CF_ACCESS_TEAM_DOMAIN
+        sync: false
+      - key: CF_ACCESS_AUD
+        sync: false

@@ -1,0 +1,330 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-baseball: "Yellowtail", cursive;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ============================================================================
+   Theme System (3 Live Switchable Website Templates)
+   ============================================================================ */
+:root,
+html[data-theme="sky-neon"] {
+  --bg-base: #eef7ff;
+  --bg-grad-a: rgba(14, 165, 233, 0.16);
+  --bg-grad-b: rgba(239, 68, 68, 0.12);
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-solid: #ffffff;
+  --surface-border: rgba(14, 165, 233, 0.24);
+  --text-main: #0f2942;
+  --text-muted: #4b6580;
+  --accent-primary: #0284c7;
+  --accent-secondary: #dc2626;
+  --nav-bg: rgba(255, 255, 255, 0.82);
+  --nav-border: rgba(14, 165, 233, 0.22);
+  --hud-bg: linear-gradient(155deg, rgba(240, 249, 255, 0.94), rgba(255, 255, 255, 0.96) 55%, rgba(254, 242, 242, 0.94));
+  --hud-border: rgba(14, 165, 233, 0.55);
+  --hud-accent: #0284c7;
+  --hud-accent-2: #dc2626;
+  --hud-text: #0f2942;
+  --title-color: #0369a1;
+  --title-glow:
+    0 0 8px rgba(14, 165, 233, 0.35),
+    0 0 20px rgba(239, 68, 68, 0.24),
+    0 2px 0 rgba(255, 255, 255, 0.95);
+  --particle-a: 14, 165, 233;
+  --particle-b: 220, 38, 38;
+  --particle-c: 255, 255, 255;
+}
+
+html[data-theme="classic"] {
+  --bg-base: #f9fafb;
+  --bg-grad-a: rgba(79, 70, 229, 0.06);
+  --bg-grad-b: rgba(16, 185, 129, 0.04);
+  --surface: rgba(255, 255, 255, 0.96);
+  --surface-solid: #ffffff;
+  --surface-border: rgba(15, 23, 42, 0.08);
+  --text-main: #111827;
+  --text-muted: #6b7280;
+  --accent-primary: #4f46e5;
+  --accent-secondary: #10b981;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --nav-border: rgba(15, 23, 42, 0.08);
+  --hud-bg: rgba(255, 255, 255, 0.97);
+  --hud-border: rgba(79, 70, 229, 0.28);
+  --hud-accent: #4f46e5;
+  --hud-accent-2: #0f172a;
+  --hud-text: #111827;
+  --title-color: #111827;
+  --title-glow: none;
+  --particle-a: 99, 102, 241;
+  --particle-b: 148, 163, 184;
+  --particle-c: 16, 185, 129;
+}
+
+html[data-theme="brand-holo"] {
+  --bg-base: #040814;
+  --bg-grad-a: rgba(56, 189, 248, 0.18);
+  --bg-grad-b: rgba(168, 85, 247, 0.16);
+  --surface: rgba(8, 16, 34, 0.78);
+  --surface-solid: #0a1428;
+  --surface-border: rgba(56, 189, 248, 0.28);
+  --text-main: #f0f9ff;
+  --text-muted: #9db6d6;
+  --accent-primary: #38bdf8;
+  --accent-secondary: #a855f7;
+  --nav-bg: rgba(5, 10, 24, 0.84);
+  --nav-border: rgba(56, 189, 248, 0.28);
+  --hud-bg: linear-gradient(155deg, rgba(4, 12, 28, 0.94), rgba(14, 16, 42, 0.92) 55%, rgba(28, 10, 32, 0.9));
+  --hud-border: rgba(168, 85, 247, 0.55);
+  --hud-accent: #38bdf8;
+  --hud-accent-2: #a855f7;
+  --hud-text: #f0f9ff;
+  --title-color: #e0f2fe;
+  --title-glow:
+    0 0 8px rgba(56, 189, 248, 0.9),
+    0 0 22px rgba(168, 85, 247, 0.6),
+    0 0 38px rgba(244, 63, 94, 0.35);
+  --particle-a: 56, 189, 248;
+  --particle-b: 168, 85, 247;
+  --particle-c: 244, 63, 94;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: var(--text-main);
+    background-color: var(--bg-base);
+    background-image:
+      radial-gradient(circle at 12% 10%, var(--bg-grad-a), transparent 46%),
+      radial-gradient(circle at 88% 85%, var(--bg-grad-b), transparent 46%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: background-color 280ms ease, color 280ms ease;
+  }
+}
+
+/* ============================================================================
+   Baseball Script Neon Glow Page Titles
+   ============================================================================ */
+.baseball-title {
+  font-family: var(--font-baseball);
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1.08;
+  color: var(--title-color);
+  text-shadow: var(--title-glow);
+  text-wrap: balance;
+}
+
+html[data-theme="sky-neon"] .baseball-title-accent {
+  color: #dc2626;
+  text-shadow:
+    0 0 10px rgba(220, 38, 38, 0.32),
+    0 0 22px rgba(14, 165, 233, 0.25),
+    0 2px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme="classic"] .baseball-title {
+  font-family: var(--font-sans);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+html[data-theme="classic"] .baseball-title-accent {
+  color: #4f46e5;
+}
+
+html[data-theme="brand-holo"] .baseball-title-accent {
+  color: #fae8ff;
+  text-shadow:
+    0 0 8px rgba(168, 85, 247, 0.95),
+    0 0 22px rgba(56, 189, 248, 0.65),
+    0 0 38px rgba(244, 63, 94, 0.45);
+}
+
+/* Theme-adaptive header & surface helpers */
+.app-navbar {
+  background: var(--nav-bg);
+  border-color: var(--nav-border);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.app-surface {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  color: var(--text-main);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Dark holographic overrides for inner cards inside brand-holo template */
+html[data-theme="brand-holo"] main .bg-white,
+html[data-theme="brand-holo"] footer {
+  background-color: rgba(8, 19, 38, 0.82);
+  color: #f0f9ff;
+  border-color: rgba(56, 189, 248, 0.22);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="brand-holo"] main .bg-gray-50 {
+  background-color: rgba(15, 31, 58, 0.72);
+  color: #e2e8f0;
+}
+
+html[data-theme="brand-holo"] main .bg-gray-100 {
+  background-color: rgba(30, 50, 82, 0.72);
+  color: #e2e8f0;
+}
+
+html[data-theme="brand-holo"] main .text-gray-900 {
+  color: #f8fafc;
+}
+
+html[data-theme="brand-holo"] main .text-gray-700,
+html[data-theme="brand-holo"] main .text-gray-600 {
+  color: #cbd5e1;
+}
+
+html[data-theme="brand-holo"] main .text-gray-500,
+html[data-theme="brand-holo"] main .text-gray-400 {
+  color: #94b2d1;
+}
+
+html[data-theme="brand-holo"] main .border-gray-100,
+html[data-theme="brand-holo"] main .border-gray-200 {
+  border-color: rgba(56, 189, 248, 0.2);
+}
+
+html[data-theme="brand-holo"] main input,
+html[data-theme="brand-holo"] main textarea,
+html[data-theme="brand-holo"] main select {
+  color: #f0f9ff;
+}
+
+html[data-theme="sky-neon"] main .bg-white {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+/* ============================================================================
+   CSS Flash Holographic HUD Slide-Out Drawer Animations
+   ============================================================================ */
+@keyframes hud-flash-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0) scaleX(0.92);
+    clip-path: polygon(0 0, 100% 0, 100% 6%, 0 18%);
+    filter: brightness(1.7);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(6%, 0, 0) scaleX(1.01);
+    clip-path: polygon(0 0, 100% 0, 100% 72%, 0 88%);
+    filter: brightness(1.25);
+  }
+  68% {
+    transform: translate3d(-1%, 0, 0) scaleX(1);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    filter: brightness(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    filter: brightness(1);
+  }
+}
+
+@keyframes hud-scan-sweep {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(0, 260%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes flash-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.hud-panel {
+  background: var(--hud-bg);
+  border-left: 1px solid var(--hud-border);
+  color: var(--hud-text);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  box-shadow:
+    -14px 0 48px rgba(14, 165, 233, 0.22),
+    inset 1px 0 0 rgba(255, 255, 255, 0.25);
+  animation: hud-flash-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hud-scanline {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(56, 189, 248, 0.28),
+    rgba(244, 63, 94, 0.16),
+    transparent
+  );
+  animation: hud-scan-sweep 880ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hud-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.flash-exit-burst {
+  animation: flash-burst 420ms ease-out forwards;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.72);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-panel,
+  .hud-scanline,
+  .flash-exit-burst {
+    animation: none !important;
+  }
+}

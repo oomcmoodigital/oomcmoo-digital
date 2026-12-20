@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile containing PII (email, role, age, gender) readable only by the owner or admin",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 450000 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["male", "female", "other"] },
+        "interests": { "type": "array", "items": { "type": "string" } },
+        "location": { "type": "string", "maxLength": 120 },
+        "walletAddress": { "type": "string", "maxLength": 128 },
+        "walletProvider": { "type": "string", "maxLength": 40 },
+        "walletNetwork": { "type": "string", "enum": ["evm", "solana", "stellar"] },
+        "megaFolderUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "suspended": { "type": "boolean" },
+        "suspendedReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public profile directory card (excludes email, role, age, and gender)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 450000 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "location": { "type": "string", "maxLength": 120 },
+        "interests": { "type": "array", "items": { "type": "string" } },
+        "walletAddress": { "type": "string", "maxLength": 128 },
+        "walletProvider": { "type": "string", "maxLength": 40 },
+        "walletNetwork": { "type": "string", "enum": ["evm", "solana", "stellar"] },
+        "megaFolderUrl": { "type": "string", "maxLength": 500 },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "isPublic"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Profile content item (picture, story, text story, or video) with SHA-256 content hash and optional wallet ownership signature",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorPhotoURL": { "type": "string", "maxLength": 2000 },
+        "type": { "type": "string", "enum": ["picture", "story", "text_story", "video"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "mediaUrl": { "type": "string", "maxLength": 450000 },
+        "theme": { "type": "string", "maxLength": 40 },
+        "contentHash": { "type": "string", "maxLength": 128 },
+        "ownershipStatus": { "type": "string", "enum": ["hashed_only", "wallet_signed"] },
+        "ownershipStatement": { "type": "string", "maxLength": 2000 },
+        "walletAddress": { "type": "string", "maxLength": 128 },
+        "walletProvider": { "type": "string", "maxLength": 40 },
+        "walletNetwork": { "type": "string", "enum": ["evm", "solana", "stellar"] },
+        "signature": { "type": "string", "maxLength": 1024 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "type",
+        "visibility",
+        "contentHash",
+        "ownershipStatus",
+        "createdAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "E-commerce product listing",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "price": { "type": "number" },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "category": { "type": "string", "maxLength": 80 },
+        "termsAcceptedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "name", "price", "images", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User-submitted moderation report for a Marketplace listing",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 200 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "reason": {
+          "type": "string",
+          "enum": ["illegal_item", "counterfeit_stolen", "scam_fraud", "exploitative_content", "ip_dmca", "other"]
+        },
+        "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved_removed", "dismissed"] },
+        "resolutionNote": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "productId", "productName", "sellerId", "reason", "status", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A chat conversation or group chat",
+      "type": "object",
+      "properties": {
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "lastMessage": { "type": "string", "maxLength": 5000 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["ecommerce", "group"] },
+        "accessMode": { "type": "string", "enum": ["open", "invite"] },
+        "productId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "isGroup": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "lastInviteId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["participants", "type"]
+    },
+    "GroupInvite": {
+      "title": "GroupInvite",
+      "description": "An invite link token for joining a group chat",
+      "type": "object",
+      "properties": {
+        "convId": { "type": "string", "maxLength": 128 },
+        "groupName": { "type": "string", "maxLength": 100 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["one-time", "permanent"] },
+        "active": { "type": "boolean" },
+        "usedCount": { "type": "number" },
+        "usedBy": { "type": "string", "maxLength": 128 },
+        "usedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["convId", "groupName", "createdBy", "mode", "active", "usedCount"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single chat message",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "isAi": { "type": "boolean" },
+        "text": { "type": "string", "maxLength": 5000 },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Private user account records containing PII (owner/admin only)"
+    },
+    "/publicProfiles/{userId}": {
+      "schema": "PublicProfile",
+      "description": "Non-PII public profile directory cards"
+    },
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Profile posts, pictures, stories, text stories, and videos with ownership proofs"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Product listings"
+    },
+    "/conversations/{convId}": {
+      "schema": "Conversation",
+      "description": "Chat conversations and group rooms"
+    },
+    "/conversations/{convId}/messages/{msgId}": {
+      "schema": "Message",
+      "description": "Messages within a conversation"
+    },
+    "/groupInvites/{inviteId}": {
+      "schema": "GroupInvite",
+      "description": "Invite tokens (one-time or permanent) for group chats"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "Marketplace moderation reports readable by admins and the reporting user"
+    }
+  }
+}

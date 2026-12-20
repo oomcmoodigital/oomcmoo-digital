@@ -1,0 +1,15 @@
+name = "oomcmoo-digital-zero-trust"
+main = "worker.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+ORIGIN_URL = "https://YOUR_PRODUCTION_ORIGIN_URL"
+REQUIRE_ACCESS_JWT_FOR_ADMIN = "true"
+
+[observability]
+enabled = true
+
+# Uncomment and replace with your Cloudflare zone/domain after adding DNS:
+# routes = [
+#   { pattern = "yourdomain.com/*", zone_name = "yourdomain.com" }
+# ]
