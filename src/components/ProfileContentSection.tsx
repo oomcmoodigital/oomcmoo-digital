@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, type ChangeEvent, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, useRef, type ChangeEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Image as ImageIcon,
@@ -56,6 +57,8 @@ import {
 import { reportClientSecurityEvent } from '../services/gemini';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
+import { ShareButton } from './ShareButton';
+import { postUrl } from '../lib/share';
 
 export type PostType = 'picture' | 'story' | 'text_story' | 'video';
 
@@ -142,6 +145,9 @@ export function ProfileContentSection({
   const [certificatePost, setCertificatePost] = useState<ProfilePost | null>(null);
   const [signingPostId, setSigningPostId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const sharedPostId = searchParams.get('post');
+  const scrolledToSharedPost = useRef<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -186,6 +192,25 @@ export function ProfileContentSection({
     if (activeFilter === 'all') return nonStories;
     return nonStories.filter((p) => p.type === activeFilter);
   }, [posts, activeFilter]);
+
+  // Deep link to a shared post: /profile/<uid>?post=<postId>
+  useEffect(() => {
+    if (!sharedPostId || loadingPosts || scrolledToSharedPost.current === sharedPostId) return;
+    const target = posts.find((post) => post.id === sharedPostId);
+    if (!target) return;
+    scrolledToSharedPost.current = sharedPostId;
+    if (target.type === 'story') {
+      setActiveStory(target);
+      return;
+    }
+    setActiveFilter('all');
+    // Wait a tick for the feed to render before scrolling to the post.
+    setTimeout(() => {
+      document
+        .getElementById(`post-${sharedPostId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+  }, [sharedPostId, loadingPosts, posts]);
 
   const copyText = async (text: string, key: string) => {
     try {
@@ -604,7 +629,13 @@ export function ProfileContentSection({
             return (
               <article
                 key={post.id}
-                className="bg-white rounded-[36px] border border-gray-100 shadow-sm overflow-hidden"
+                id={`post-${post.id}`}
+                className={cn(
+                  'bg-white rounded-[36px] border shadow-sm overflow-hidden scroll-mt-24',
+                  sharedPostId === post.id
+                    ? 'border-indigo-400 ring-4 ring-indigo-100'
+                    : 'border-gray-100'
+                )}
               >
                 {/* Card Header */}
                 <div className="p-6 pb-4 flex items-center justify-between gap-3">
@@ -786,6 +817,39 @@ export function ProfileContentSection({
                             : 'Connect to Sign'}
                       </button>
                     )}
+                    <ShareButton
+                      label="Share post"
+                      title={post.title || `Post by ${post.authorName} on oOMCMOo Digital`}
+                      text={post.body ? post.body.slice(0, 160) : `See this post by ${post.authorName} on oOMCMOo Digital`}
+                      url={postUrl(post.authorId, post.id)}
+                      className="px-3 py-1.5 text-[11px]"
+                    />
+                    {isOwnProfile &&
+                      (confirmDeleteId === post.id ? (
+                        <>
+                          <button
+                            onClick={() => handleDeletePost(post.id)}
+                            className="px-3 py-1.5 bg-red-600 text-white rounded-xl text-[11px] font-bold"
+                          >
+                            Confirm delete
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-xl text-[11px] font-bold"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(post.id)}
+                          aria-label="Delete post"
+                          className="px-3 py-1.5 bg-red-50 border border-red-100 text-red-600 rounded-xl text-[11px] font-bold hover:bg-red-100 transition-colors flex items-center gap-1.5"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete post
+                        </button>
+                      ))}
                     <button
                       onClick={() => setCertificatePost(post)}
                       className="px-3 py-1.5 bg-white border border-gray-200 text-gray-700 rounded-xl text-[11px] font-bold hover:bg-gray-100 transition-colors"
@@ -1133,6 +1197,12 @@ export function ProfileContentSection({
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                     Ownership Proof
                   </button>
+                  <ShareButton
+                    label="Share story"
+                    title={activeStory.title || `Story by ${activeStory.authorName} on oOMCMOo Digital`}
+                    text={`See this story by ${activeStory.authorName} on oOMCMOo Digital`}
+                    url={postUrl(activeStory.authorId, activeStory.id)}
+                  />
                   {isOwnProfile && (
                     <button
                       onClick={() => handleDeletePost(activeStory.id)}
